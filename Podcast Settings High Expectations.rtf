@@ -1,0 +1,520 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
+\margl1440\margr1440\vieww28260\viewh17660\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 <!DOCTYPE html>\
+<html lang="en">\
+<head>\
+<meta charset="UTF-8">\
+<meta name="viewport" content="width=device-width, initial-scale=1">\
+<title>Movie Scores</title>\
+\
+<!-- =====================================================================\
+     STEP 4 OF THE GUIDE: EDIT THE SETTINGS BELOW\
+     Only change the text between the quote marks "like this".\
+     Everything further down the file can stay exactly as it is.\
+     ===================================================================== -->\
+<script>\
+const SETTINGS = \{\
+  podcastName: \'93High.Expectations.Pod\'94,\
+  tagline: \'93Where the only thing higher than the expectations is\'85US!\'94,\
+\
+  // Paste your three links from the guide here (keep the quote marks):\
+  scoresLink:      "
+\fs32 \cf2 \expnd0\expndtw0\kerning0
+https://docs.google.com/spreadsheets/d/e/2PACX-1vSBxtqaG-RCecgG7jh4SFo7R9h6uXFNnGURvWczHQoGPIfhzmwrdYTxaw_-yKBhhDBObzDH7nChv8lB/pub?gid=1129283924&single=true&output=csv\'94,
+\fs24 \cf0 \kerning1\expnd0\expndtw0 \
+  suggestionsLink: "
+\fs32 \cf2 \expnd0\expndtw0\kerning0
+https://docs.google.com/spreadsheets/d/e/2PACX-1vSBxtqaG-RCecgG7jh4SFo7R9h6uXFNnGURvWczHQoGPIfhzmwrdYTxaw_-yKBhhDBObzDH7nChv8lB/pub?gid=747185958&single=true&output=csv
+\fs24 \cf0 \kerning1\expnd0\expndtw0 ",\
+  formLink:        "
+\fs32 \cf2 \expnd0\expndtw0\kerning0
+https://forms.gle/HVpUazQn81ZZncnf8
+\fs24 \cf0 \kerning1\expnd0\expndtw0 ",\
+\
+  // The highest possible score on your show (10, 5, 100...)\
+  maxScore: 10,\
+\
+  // Your spreadsheet's column headers (change if yours are named differently)\
+  columns: \{\
+    movie: "Movie",\
+    episode: \'93Episode\'94,\
+    picker: \'93Picker\'94,\
+    category: \'93Category\'94,\
+    quotability: \'93Quotability\'94,\
+    re-watchability: \'93Re-Watchability\'94,\
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+\cf0     popularity: \'93Popularity\'94,\
+    smokeability: \'93Smokeability\'94,\
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+\cf0     heRating: \'93High\'94 Ex Score,\
+    scorePrefix: "Score"   // every column starting with this word counts as a host's score\
+  \},\
+\
+  // Your Google Form question titles (must match the form exactly)\
+  suggestionColumns: \{\
+    movie: \'93What movie should we watch?\'93,\
+    reason: "Why should we review it?",\
+    hide: "Hide"\
+  \}\
+\};\
+</script>\
+<!-- ===================== END OF SETTINGS ===================== -->\
+\
+<link rel="preconnect" href="https://fonts.googleapis.com">\
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">\
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>\
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>\
+\
+<style>\
+  :root \{\
+    --bg: #0f0d14;\
+    --panel: #1a1622;\
+    --panel-2: #231e2e;\
+    --line: #2f2840;\
+    --text: #f4f0fa;\
+    --muted: #a99fbd;\
+    --gold: #f5c542;\
+    --red: #e5484d;\
+    --green: #46c37b;\
+    --orange: #f59e42;\
+    --radius: 14px;\
+  \}\
+  * \{ box-sizing: border-box; \}\
+  body \{\
+    margin: 0;\
+    font-family: "Inter", system-ui, sans-serif;\
+    background: radial-gradient(1200px 600px at 50% -200px, #2a1d3d 0%, var(--bg) 60%) fixed;\
+    color: var(--text);\
+    line-height: 1.5;\
+  \}\
+  a \{ color: var(--gold); \}\
+  .wrap \{ max-width: 1120px; margin: 0 auto; padding: 0 20px 64px; \}\
+\
+  /* Marquee header */\
+  header \{ text-align: center; padding: 48px 0 24px; \}\
+  .marquee \{\
+    display: inline-block;\
+    padding: 18px 36px 10px;\
+    border: 3px solid var(--gold);\
+    border-radius: 18px;\
+    position: relative;\
+    box-shadow: 0 0 30px rgba(245, 197, 66, .25), inset 0 0 20px rgba(245, 197, 66, .12);\
+  \}\
+  .marquee::before, .marquee::after \{\
+    content: "";\
+    position: absolute; left: 14px; right: 14px; height: 6px;\
+    background: radial-gradient(circle, var(--gold) 2px, transparent 3px) 0 0 / 16px 6px repeat-x;\
+    animation: blink 1.2s steps(2) infinite;\
+  \}\
+  .marquee::before \{ top: 4px; \}\
+  .marquee::after \{ bottom: 4px; \}\
+  @keyframes blink \{ 50% \{ opacity: .35; \} \}\
+  h1 \{\
+    font-family: "Bebas Neue", sans-serif;\
+    font-size: clamp(40px, 7vw, 72px);\
+    letter-spacing: 2px; margin: 0; line-height: 1;\
+    color: var(--gold);\
+  \}\
+  .tagline \{ color: var(--muted); margin: 14px 0 0; \}\
+  nav \{ margin-top: 20px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; \}\
+  .btn \{\
+    display: inline-block; padding: 10px 18px; border-radius: 999px;\
+    background: var(--panel-2); color: var(--text); text-decoration: none;\
+    border: 1px solid var(--line); font-weight: 600; cursor: pointer; font-size: 15px;\
+  \}\
+  .btn:hover \{ border-color: var(--gold); \}\
+  .btn.primary \{ background: var(--gold); color: #1a1300; border-color: var(--gold); \}\
+\
+  .notice \{\
+    background: #3b2f0c; border: 1px solid #6b5517; color: #ffe7a3;\
+    padding: 12px 16px; border-radius: 10px; margin: 8px 0 24px; font-size: 14px;\
+  \}\
+  .error \{ background: #3b1114; border-color: #7a2227; color: #ffc9cb; \}\
+\
+  section \{ margin-top: 40px; \}\
+  h2 \{\
+    font-family: "Bebas Neue", sans-serif; font-size: 34px; letter-spacing: 1px;\
+    margin: 0 0 16px; font-weight: 400;\
+  \}\
+  .panel \{ background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; \}\
+\
+  /* Stat tiles */\
+  .stats \{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; \}\
+  .stat \{ background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; \}\
+  .stat .label \{ color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; \}\
+  .stat .value \{ font-size: 30px; font-weight: 700; margin-top: 4px; line-height: 1.15; \}\
+  .stat .sub \{ color: var(--muted); font-size: 14px; margin-top: 4px; \}\
+\
+  .chart-box \{ position: relative; height: 380px; \}\
+\
+  /* Controls */\
+  .controls \{ display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; \}\
+  .controls input, .controls select \{\
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);\
+    border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 15px;\
+  \}\
+  .controls input \{ flex: 1 1 220px; \}\
+\
+  /* Movie cards */\
+  .grid \{ display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; \}\
+  .card \{\
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);\
+    overflow: hidden; display: flex; flex-direction: column;\
+    transition: transform .15s ease, border-color .15s ease;\
+  \}\
+  .card:hover \{ transform: translateY(-3px); border-color: var(--gold); \}\
+  .poster \{\
+    aspect-ratio: 2 / 3; max-height: 260px; width: 100%; object-fit: cover; display: block;\
+    background: linear-gradient(135deg, #3a2a55, #1a1622);\
+  \}\
+  .poster.blank \{\
+    display: flex; align-items: center; justify-content: center;\
+    font-family: "Bebas Neue", sans-serif; font-size: 72px; color: rgba(255,255,255,.18);\
+  \}\
+  .card-body \{ padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; \}\
+  .card-top \{ display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; \}\
+  .card h3 \{ margin: 0; font-size: 18px; line-height: 1.25; \}\
+  .meta \{ color: var(--muted); font-size: 13px; \}\
+  .badge \{\
+    flex: none; min-width: 54px; text-align: center; padding: 6px 8px; border-radius: 10px;\
+    font-weight: 700; font-size: 18px; color: #111;\
+  \}\
+  .hosts \{ display: flex; flex-wrap: wrap; gap: 6px; \}\
+  .chip \{ background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 13px; \}\
+  .hot-take \{ font-style: italic; color: var(--muted); font-size: 14px; margin: 0; \}\
+  .empty \{ color: var(--muted); text-align: center; padding: 30px; \}\
+\
+  /* Suggestions */\
+  .suggest-head \{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; \}\
+  .suggest-head h2 \{ margin: 0; \}\
+  .suggestions \{ display: grid; gap: 12px; \}\
+  .suggestion \{ background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; \}\
+  .suggestion-top \{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; \}\
+  .suggestion h3 \{ margin: 0; font-size: 17px; \}\
+  .votes \{ background: var(--gold); color: #1a1300; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; \}\
+  .reviewed \{ background: var(--green); color: #062612; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 700; \}\
+  .reason \{ margin: 8px 0 0; font-size: 14px; \}\
+  .reason span \{ color: var(--muted); \}\
+\
+  footer \{ text-align: center; color: var(--muted); font-size: 13px; margin-top: 56px; \}\
+</style>\
+</head>\
+<body>\
+<div class="wrap">\
+  <header>\
+    <div class="marquee"><h1 id="title">Movie Scores</h1></div>\
+    <p class="tagline" id="tagline"></p>\
+    <nav>\
+      <a class="btn" href="#dashboard">Dashboard</a>\
+      <a class="btn" href="#movies">All Reviews</a>\
+      <a class="btn primary" href="#suggest">Suggest a Movie</a>\
+    </nav>\
+  </header>\
+\
+  <div id="notice"></div>\
+\
+  <section id="dashboard">\
+    <h2>The Box Office</h2>\
+    <div class="stats" id="stats"></div>\
+  </section>\
+\
+  <section>\
+    <h2>Top 10 Hall of Fame</h2>\
+    <div class="panel"><div class="chart-box"><canvas id="topChart"></canvas></div></div>\
+  </section>\
+\
+  <section id="movies">\
+    <h2>Every Review</h2>\
+    <div class="controls">\
+      <input id="search" type="search" placeholder="Search a movie...">\
+      <select id="genre"><option value="">All genres</option></select>\
+      <select id="sort">\
+        <option value="newest">Newest first</option>\
+        <option value="high">Highest score</option>\
+        <option value="low">Lowest score</option>\
+        <option value="az">A to Z</option>\
+      </select>\
+    </div>\
+    <div class="grid" id="grid"></div>\
+  </section>\
+\
+  <section id="suggest">\
+    <div class="suggest-head">\
+      <h2>Listener Suggestions</h2>\
+      <a class="btn primary" id="formBtn" href="#" target="_blank" rel="noopener">+ Suggest a movie</a>\
+    </div>\
+    <div class="suggestions" id="suggestions"></div>\
+  </section>\
+\
+  <footer id="footer"></footer>\
+</div>\
+\
+<script>\
+/* ---------- Sample data (only used until you paste your links) ---------- */\
+const SAMPLE_SCORES = [\
+  \{ "Movie": "The Thing", "Year": "1982", "Genre": "Horror", "Episode": "1", "Review Date": "2026-01-10", "Score - Sam": "9.5", "Score - Jordan": "9", "Hot Take": "Practical effects that still hold up." \},\
+  \{ "Movie": "Paddington 2", "Year": "2017", "Genre": "Comedy", "Episode": "2", "Review Date": "2026-01-24", "Score - Sam": "10", "Score - Jordan": "9.5", "Hot Take": "A perfect film. We will not be taking questions." \},\
+  \{ "Movie": "Cats", "Year": "2019", "Genre": "Musical", "Episode": "3", "Review Date": "2026-02-07", "Score - Sam": "2", "Score - Jordan": "4.5", "Hot Take": "Jordan liked it ironically. We think." \},\
+  \{ "Movie": "Heat", "Year": "1995", "Genre": "Crime", "Episode": "4", "Review Date": "2026-02-21", "Score - Sam": "9", "Score - Jordan": "8", "Hot Take": "That diner scene." \},\
+  \{ "Movie": "Spirited Away", "Year": "2001", "Genre": "Animation", "Episode": "5", "Review Date": "2026-03-07", "Score - Sam": "9", "Score - Jordan": "10", "Hot Take": "" \},\
+  \{ "Movie": "Battlefield Earth", "Year": "2000", "Genre": "Sci-Fi", "Episode": "6", "Review Date": "2026-03-21", "Score - Sam": "1", "Score - Jordan": "1.5", "Hot Take": "Every shot is tilted. Every one." \},\
+  \{ "Movie": "Knives Out", "Year": "2019", "Genre": "Mystery", "Episode": "7", "Review Date": "2026-04-04", "Score - Sam": "8", "Score - Jordan": "8.5", "Hot Take": "Sweater of the decade." \},\
+  \{ "Movie": "Jaws", "Year": "1975", "Genre": "Thriller", "Episode": "8", "Review Date": "2026-04-18", "Score - Sam": "9", "Score - Jordan": "8.5", "Hot Take": "" \}\
+];\
+const SAMPLE_SUGGESTIONS = [\
+  \{ "Timestamp": "11/20/2026 10:02:00", "Movie title": "The Room", "Year": "2003", "Why should we review it?": "You need to suffer like I did.", "Your name": "Alex", "Hide": "" \},\
+  \{ "Timestamp": "11/21/2026 18:40:00", "Movie title": "the room", "Year": "", "Why should we review it?": "Oh hi Mark.", "Your name": "Priya", "Hide": "" \},\
+  \{ "Timestamp": "11/22/2026 09:15:00", "Movie title": "Arrival", "Year": "2016", "Why should we review it?": "Smartest sci-fi of the last decade.", "Your name": "", "Hide": "" \},\
+  \{ "Timestamp": "11/23/2026 21:05:00", "Movie title": "Heat", "Year": "1995", "Why should we review it?": "Please do a rewatch episode!", "Your name": "Dee", "Hide": "" \},\
+  \{ "Timestamp": "11/24/2026 12:00:00", "Movie title": "spam spam spam", "Year": "", "Why should we review it?": "", "Your name": "", "Hide": "x" \}\
+];\
+\
+/* ---------- Helpers ---------- */\
+const $ = (id) => document.getElementById(id);\
+\
+// Makes text safe to show on the page (stops anyone injecting code through the form)\
+function esc(value) \{\
+  return String(value ?? "").replace(/[&<>"']/g, (c) => (\{ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" \}[c]));\
+\}\
+function isPlaceholder(link) \{ return !link || link.startsWith("PASTE_"); \}\
+function num(value) \{\
+  const n = parseFloat(String(value ?? "").replace(",", "."));\
+  return Number.isFinite(n) ? n : null;\
+\}\
+function fmt(n) \{ return n == null ? "\'96" : (Math.round(n * 10) / 10).toString(); \}\
+function scoreColor(score) \{\
+  const pct = score / SETTINGS.maxScore;\
+  if (pct >= 0.8) return "var(--green)";\
+  if (pct >= 0.6) return "var(--gold)";\
+  if (pct >= 0.4) return "var(--orange)";\
+  return "var(--red)";\
+\}\
+function cleanTitle(t) \{ return String(t || "").trim().toLowerCase().replace(/^the\\s+/, "").replace(/[^a-z0-9]/g, ""); \}\
+\
+function loadCsv(link) \{\
+  return new Promise((resolve, reject) => \{\
+    const url = link + (link.includes("?") ? "&" : "?") + "nocache=" + Date.now();\
+    Papa.parse(url, \{\
+      download: true, header: true, skipEmptyLines: true,\
+      complete: (res) => resolve(res.data),\
+      error: (err) => reject(err)\
+    \});\
+  \});\
+\}\
+\
+/* ---------- Turn spreadsheet rows into movies ---------- */\
+function toMovies(rows) \{\
+  const c = SETTINGS.columns;\
+  if (!rows.length) return [];\
+  const headers = Object.keys(rows[0]);\
+  const scoreCols = headers.filter((h) => h.trim().toLowerCase().startsWith(c.scorePrefix.toLowerCase()));\
+  const hostName = (h) => h.trim().slice(c.scorePrefix.length).replace(/^[\\s\\-:\'96\'97]+/, "").trim() || h;\
+\
+  return rows\
+    .filter((r) => String(r[c.movie] || "").trim())\
+    .map((r, i) => \{\
+      const scores = scoreCols\
+        .map((h) => (\{ host: hostName(h), score: num(r[h]) \}))\
+        .filter((s) => s.score != null);\
+      const avg = scores.length ? scores.reduce((a, s) => a + s.score, 0) / scores.length : null;\
+      const parsedDate = Date.parse(r[c.date]);\
+      return \{\
+        title: String(r[c.movie]).trim(),\
+        year: r[c.year] || "",\
+        genre: String(r[c.genre] || "").trim(),\
+        episode: r[c.episode] || "",\
+        date: Number.isFinite(parsedDate) ? parsedDate : null,\
+        poster: String(r[c.poster] || "").trim(),\
+        hotTake: String(r[c.hotTake] || "").trim(),\
+        scores, avg, order: i\
+      \};\
+    \});\
+\}\
+\
+/* ---------- Dashboard ---------- */\
+function renderStats(movies) \{\
+  const rated = movies.filter((m) => m.avg != null);\
+  const overall = rated.length ? rated.reduce((a, m) => a + m.avg, 0) / rated.length : null;\
+  const best = [...rated].sort((a, b) => b.avg - a.avg)[0];\
+  const worst = [...rated].sort((a, b) => a.avg - b.avg)[0];\
+\
+  // Each host's average, to find the toughest critic\
+  const hostTotals = \{\};\
+  rated.forEach((m) => m.scores.forEach((s) => \{\
+    hostTotals[s.host] ??= \{ sum: 0, n: 0 \};\
+    hostTotals[s.host].sum += s.score; hostTotals[s.host].n += 1;\
+  \}));\
+  const hosts = Object.entries(hostTotals).map(([host, t]) => (\{ host, avg: t.sum / t.n \}));\
+  const toughest = hosts.length > 1 ? hosts.sort((a, b) => a.avg - b.avg)[0] : null;\
+\
+  // Biggest disagreement between hosts\
+  const fights = rated.filter((m) => m.scores.length > 1).map((m) => \{\
+    const vals = m.scores.map((s) => s.score);\
+    return \{ m, gap: Math.max(...vals) - Math.min(...vals) \};\
+  \}).sort((a, b) => b.gap - a.gap);\
+  const fight = fights[0] && fights[0].gap > 0 ? fights[0] : null;\
+\
+  const tiles = [\
+    \{ label: "Movies reviewed", value: movies.length, sub: "and counting" \},\
+    \{ label: "Average score", value: `$\{fmt(overall)\}<span style="font-size:18px;color:var(--muted)"> / $\{SETTINGS.maxScore\}</span>`, sub: "across every review" \},\
+    best && \{ label: "Highest rated", value: esc(best.title), sub: `$\{fmt(best.avg)\} / $\{SETTINGS.maxScore\}` \},\
+    worst && rated.length > 1 && \{ label: "Lowest rated", value: esc(worst.title), sub: `$\{fmt(worst.avg)\} / $\{SETTINGS.maxScore\}` \},\
+    toughest && \{ label: "Toughest critic", value: esc(toughest.host), sub: `averages $\{fmt(toughest.avg)\}` \},\
+    fight && \{ label: "Biggest fight", value: esc(fight.m.title), sub: `$\{fmt(fight.gap)\} points apart` \}\
+  ].filter(Boolean);\
+\
+  $("stats").innerHTML = tiles.map((t) => `\
+    <div class="stat"><div class="label">$\{t.label\}</div><div class="value">$\{t.value\}</div><div class="sub">$\{t.sub\}</div></div>\
+  `).join("");\
+\}\
+\
+let chart;\
+function renderChart(movies) \{\
+  const top = movies.filter((m) => m.avg != null).sort((a, b) => b.avg - a.avg).slice(0, 10);\
+  if (chart) chart.destroy();\
+  chart = new Chart($("topChart"), \{\
+    type: "bar",\
+    data: \{\
+      labels: top.map((m) => m.title),\
+      datasets: [\{\
+        data: top.map((m) => Math.round(m.avg * 10) / 10),\
+        backgroundColor: top.map((_, i) => i === 0 ? "#f5c542" : "rgba(245,197,66,.45)"),\
+        borderRadius: 6\
+      \}]\
+    \},\
+    options: \{\
+      indexAxis: "y", maintainAspectRatio: false,\
+      plugins: \{ legend: \{ display: false \}, tooltip: \{ callbacks: \{ label: (ctx) => ` $\{ctx.raw\} / $\{SETTINGS.maxScore\}` \} \} \},\
+      scales: \{\
+        x: \{ min: 0, max: SETTINGS.maxScore, ticks: \{ color: "#a99fbd" \}, grid: \{ color: "#2f2840" \} \},\
+        y: \{ ticks: \{ color: "#f4f0fa", font: \{ size: 13 \} \}, grid: \{ display: false \} \}\
+      \}\
+    \}\
+  \});\
+\}\
+\
+/* ---------- Movie cards ---------- */\
+let ALL_MOVIES = [];\
+function renderGrid() \{\
+  const q = $("search").value.trim().toLowerCase();\
+  const g = $("genre").value;\
+  const sort = $("sort").value;\
+  let list = ALL_MOVIES.filter((m) => (!q || m.title.toLowerCase().includes(q)) && (!g || m.genre === g));\
+  const byNewest = (a, b) => (b.date ?? b.order) - (a.date ?? a.order) || b.order - a.order;\
+  if (sort === "newest") list.sort(byNewest);\
+  if (sort === "high") list.sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));\
+  if (sort === "low") list.sort((a, b) => (a.avg ?? 999) - (b.avg ?? 999));\
+  if (sort === "az") list.sort((a, b) => a.title.localeCompare(b.title));\
+\
+  if (!list.length) \{ $("grid").innerHTML = `<div class="empty">No movies match that search.</div>`; return; \}\
+\
+  $("grid").innerHTML = list.map((m) => \{\
+    const poster = /^https?:\\/\\//.test(m.poster)\
+      ? `<img class="poster" src="$\{esc(m.poster)\}" alt="$\{esc(m.title)\} poster" loading="lazy">`\
+      : `<div class="poster blank">$\{esc(m.title.charAt(0).toUpperCase())\}</div>`;\
+    const meta = [m.year, m.genre, m.episode && `Ep. $\{m.episode\}`].filter(Boolean).map(esc).join(" \'b7 ");\
+    const badge = m.avg != null\
+      ? `<div class="badge" style="background:$\{scoreColor(m.avg)\}">$\{fmt(m.avg)\}</div>` : "";\
+    const hosts = m.scores.map((s) => `<span class="chip">$\{esc(s.host)\}: <b>$\{fmt(s.score)\}</b></span>`).join("");\
+    return `\
+      <article class="card">\
+        $\{poster\}\
+        <div class="card-body">\
+          <div class="card-top"><div><h3>$\{esc(m.title)\}</h3><div class="meta">$\{meta\}</div></div>$\{badge\}</div>\
+          <div class="hosts">$\{hosts\}</div>\
+          $\{m.hotTake ? `<p class="hot-take">\'93$\{esc(m.hotTake)\}\'94</p>` : ""\}\
+        </div>\
+      </article>`;\
+  \}).join("");\
+\}\
+\
+function fillGenres(movies) \{\
+  const genres = [...new Set(movies.map((m) => m.genre).filter(Boolean))].sort();\
+  $("genre").innerHTML = `<option value="">All genres</option>` + genres.map((g) => `<option>$\{esc(g)\}</option>`).join("");\
+\}\
+\
+/* ---------- Suggestions ---------- */\
+function renderSuggestions(rows, movies) \{\
+  const c = SETTINGS.suggestionColumns;\
+  const reviewed = new Set(movies.map((m) => cleanTitle(m.title)));\
+  const groups = new Map();\
+\
+  rows.forEach((r, i) => \{\
+    const title = String(r[c.movie] || "").trim();\
+    if (!title || String(r[c.hide] || "").trim()) return; // skip blanks and hidden rows\
+    const key = cleanTitle(title);\
+    if (!groups.has(key)) groups.set(key, \{ title, year: "", reasons: [], count: 0, latest: 0 \});\
+    const g = groups.get(key);\
+    g.count += 1;\
+    g.year ||= String(r[c.year] || "").trim();\
+    g.latest = Math.max(g.latest, Date.parse(r[c.time]) || i);\
+    const reason = String(r[c.reason] || "").trim();\
+    if (reason) g.reasons.push(\{ text: reason, name: String(r[c.name] || "").trim() \});\
+  \});\
+\
+  const list = [...groups.values()].sort((a, b) => b.count - a.count || b.latest - a.latest);\
+  if (!list.length) \{\
+    $("suggestions").innerHTML = `<div class="empty panel">No suggestions yet. Be the first!</div>`;\
+    return;\
+  \}\
+  $("suggestions").innerHTML = list.map((s) => `\
+    <div class="suggestion">\
+      <div class="suggestion-top">\
+        <h3>$\{esc(s.title)\}$\{s.year ? ` <span class="meta">($\{esc(s.year)\})</span>` : ""\}</h3>\
+        <span class="votes">$\{s.count\} $\{s.count === 1 ? "vote" : "votes"\}</span>\
+        $\{reviewed.has(cleanTitle(s.title)) ? `<span class="reviewed">Already reviewed</span>` : ""\}\
+      </div>\
+      $\{s.reasons.slice(0, 3).map((r) => `<p class="reason">\'93$\{esc(r.text)\}\'94 <span>$\{r.name ? "\'96 " + esc(r.name) : ""\}</span></p>`).join("")\}\
+    </div>`).join("");\
+\}\
+\
+/* ---------- Start everything ---------- */\
+async function start() \{\
+  document.title = SETTINGS.podcastName;\
+  $("title").textContent = SETTINGS.podcastName;\
+  $("tagline").textContent = SETTINGS.tagline;\
+  $("footer").textContent = `$\{SETTINGS.podcastName\} \'b7 Scores update automatically from our spreadsheet`;\
+\
+  const formBtn = $("formBtn");\
+  if (isPlaceholder(SETTINGS.formLink)) \{ formBtn.removeAttribute("target"); formBtn.href = "#suggest"; \}\
+  else formBtn.href = SETTINGS.formLink;\
+\
+  const demo = isPlaceholder(SETTINGS.scoresLink) || isPlaceholder(SETTINGS.suggestionsLink);\
+  if (demo) \{\
+    $("notice").innerHTML = `<div class="notice">You're looking at <b>sample data</b>. Paste your links into the SETTINGS section at the top of index.html to show your real scores.</div>`;\
+  \}\
+\
+  let scoreRows = SAMPLE_SCORES, suggestionRows = SAMPLE_SUGGESTIONS;\
+  try \{\
+    if (!isPlaceholder(SETTINGS.scoresLink)) scoreRows = await loadCsv(SETTINGS.scoresLink);\
+  \} catch (e) \{\
+    $("notice").innerHTML += `<div class="notice error">Couldn't load the scores. Check the scores link in SETTINGS and that the sheet is published as .csv.</div>`;\
+    scoreRows = [];\
+  \}\
+  try \{\
+    if (!isPlaceholder(SETTINGS.suggestionsLink)) suggestionRows = await loadCsv(SETTINGS.suggestionsLink);\
+  \} catch (e) \{\
+    $("notice").innerHTML += `<div class="notice error">Couldn't load the suggestions. Check the suggestions link in SETTINGS.</div>`;\
+    suggestionRows = [];\
+  \}\
+\
+  ALL_MOVIES = toMovies(scoreRows);\
+  renderStats(ALL_MOVIES);\
+  fillGenres(ALL_MOVIES);\
+  renderGrid();\
+  renderSuggestions(suggestionRows, ALL_MOVIES);\
+  try \{ renderChart(ALL_MOVIES); \}\
+  catch (e) \{ $("topChart").parentElement.innerHTML = `<div class="empty">The chart couldn't load. Try refreshing the page.</div>`; \}\
+\}\
+\
+["search", "genre", "sort"].forEach((id) => $(id).addEventListener("input", renderGrid));\
+start();\
+</script>\
+</body>\
+</html>}
