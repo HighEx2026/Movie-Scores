@@ -23,6 +23,11 @@ const SETTINGS = {
   // Look up movie posters automatically from Wikipedia (true = on, false = off)
   autoPosters: true,
 
+  // Poster fixes: movie title (as in your sheet) -> the exact Wikipedia page to take the poster from
+  posterFixes: {
+    "Jack Frost": "Jack Frost (TV special)"
+  },
+
   // The highest possible score on your show (10, 5, 100...)
   maxScore: 10,
 
@@ -571,16 +576,28 @@ function savePosterCache(title, url) {
   try { localStorage.setItem("hepPoster:" + title, url); } catch (e) {}
 }
 async function findPoster(title) {
-  if (posterCache.has(title)) return posterCache.get(title);
-  const saved = readPosterCache(title);
-  if (saved !== undefined) { posterCache.set(title, saved); return saved; }
+  const fixes = SETTINGS.posterFixes || {};
+  const fixKey = Object.keys(fixes).find((k) => cleanTitle(k) === cleanTitle(title));
+  const fixPage = fixKey ? fixes[fixKey] : null;
+  const cacheKey = fixPage ? `page:${fixPage}` : title;
+  if (posterCache.has(cacheKey)) return posterCache.get(cacheKey);
+  const saved = readPosterCache(cacheKey);
+  if (saved !== undefined) { posterCache.set(cacheKey, saved); return saved; }
   const job = (async () => {
-    const q = encodeURIComponent(`${title} film`);
-    const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${q}&gsrlimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=400&pilicense=any&format=json&origin=*`;
+    const api = "https://en.wikipedia.org/w/api.php?action=query&prop=pageimages&piprop=thumbnail&pithumbsize=400&pilicense=any&format=json&origin=*";
+    const url = fixPage
+      ? `${api}&redirects=1&titles=${encodeURIComponent(fixPage)}`
+      : `${api}&generator=search&gsrsearch=${encodeURIComponent(`${title} film`)}&gsrlimit=5`;
     try {
       const res = await fetch(url);
       const data = await res.json();
-      const pages = Object.values((data.query && data.query.pages) || {}).sort((a, b) => a.index - b.index);
+      const pages = Object.values((data.query && data.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+      if (fixPage) {
+        const hit = pages.find((p) => p.thumbnail && p.thumbnail.source);
+        const found = hit ? hit.thumbnail.source : "";
+        savePosterCache(cacheKey, found);
+        return found;
+      }
       const want = cleanTitle(title);
       const withImg = pages.filter((p) => p.thumbnail && p.thumbnail.source);
       const match = withImg.find((p) => cleanTitle(p.title.replace(/\s*\(.*\)$/, "")) === want && /film|movie/i.test(p.title))
@@ -593,7 +610,7 @@ async function findPoster(title) {
       return ""; // offline or blocked: keep the letter placeholder, try again next visit
     }
   })();
-  posterCache.set(title, job);
+  posterCache.set(cacheKey, job);
   return job;
 }
 let posterRun = 0;
