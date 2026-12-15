@@ -20,6 +20,10 @@ const SETTINGS = {
   suggestionsLink: "https://docs.google.com/spreadsheets/d/10M4cR0MT9LL7467bz7CyIvNEF-oaKhMQWUHuwH6maDo/edit?gid=95274068",
   formLink:        "https://docs.google.com/forms/d/e/1FAIpQLSeeM12G3b83O5MIb9PS3fXPm_nyIaVsUEns8EavRNoddAFKPQ/viewform",
 
+  // What your overall score is called, and what it means (shown on the site)
+  scoreName: "High Ex Score",
+  scoreExplainer: "The High Ex Score is our overall rating, and it tells you the best movies to watch high. The higher the score, the better the trip to the theater.",
+
   // Look up movie posters automatically from Wikipedia (true = on, false = off)
   autoPosters: true,
 
@@ -67,7 +71,6 @@ const SETTINGS = {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Righteous&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 
 <style>
   :root {
@@ -235,6 +238,29 @@ const SETTINGS = {
   @keyframes eq { from { height: 3px; } to { height: 12px; } }
   .intro-hint { margin: 10px 0 0; font-size: 13px; color: var(--cyan); animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .45; } }
+  .badge span { display: block; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; font-weight: 800; opacity: .75; line-height: 1.1; margin-bottom: 1px; }
+  .section-note { margin: -8px 0 16px; color: var(--muted); font-size: 14px; }
+  .section-note b { color: var(--text); }
+  .explainer {
+    display: flex; align-items: center; gap: 16px; margin: 0 0 16px;
+    background: linear-gradient(90deg, rgba(255, 79, 168, .18), rgba(255, 164, 58, .12));
+    border: 1px solid rgba(255, 79, 168, .45); border-radius: var(--radius); padding: 14px 18px;
+  }
+  .explainer p { margin: 0; font-size: 16px; }
+  .explainer strong { color: var(--yellow); }
+  .explainer-badge {
+    flex: none; text-align: center; padding: 6px 10px; border-radius: 10px; background: var(--cyan); color: #1b0838; font-weight: 700; font-size: 20px; line-height: 1.1;
+  }
+  .explainer-badge span { display: block; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; font-weight: 800; opacity: .75; }
+  .card { position: relative; }
+  .rank {
+    position: absolute; top: 10px; left: 10px; z-index: 1;
+    font-family: "Righteous", sans-serif; font-size: 20px; line-height: 1;
+    background: var(--label); color: #fff; border: 2px solid #fff; border-radius: 8px; padding: 6px 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+  }
+  .rank.first { background: linear-gradient(135deg, var(--pink), var(--orange)); color: #1b0838; font-size: 24px; }
+  .card.ranked:first-child { border-color: var(--pink); box-shadow: 0 0 28px rgba(255, 79, 168, .35); }
 </style>
 </head>
 <body>
@@ -264,16 +290,22 @@ const SETTINGS = {
 
   <section id="dashboard">
     <h2>The Box Office</h2>
+    <div class="explainer">
+      <div class="explainer-badge"><span>High Ex</span><b>9.5</b></div>
+      <p id="scoreExplainer"></p>
+    </div>
     <div class="stats" id="stats"></div>
   </section>
 
   <section>
     <h2>Top 10 Hall of Fame</h2>
-    <div class="panel"><div class="chart-box"><canvas id="topChart"></canvas></div></div>
+    <p class="section-note">Ranked by <b class="score-name">High Ex Score</b>, our best movies to watch high.</p>
+    <div class="grid" id="topGrid"></div>
   </section>
 
   <section id="movies">
     <h2>Every Review</h2>
+    <p class="section-note">The big highlighted number on each card is the <b class="score-name">High Ex Score</b>. The smaller chips are the category scores.</p>
     <div class="controls">
       <input id="search" type="search" placeholder="Search a movie...">
       <select id="genre"><option value="">All genres</option></select>
@@ -492,7 +524,7 @@ function renderStats(movies) {
 
   const tiles = [
     { label: "Movies reviewed", value: movies.length, sub: "and counting" },
-    { label: "Average score", value: `${fmt(overall)}<span style="font-size:18px;color:var(--muted)"> / ${SETTINGS.maxScore}</span>`, sub: "across every review" },
+    { label: `Average ${esc(SETTINGS.scoreName)}`, value: `${fmt(overall)}<span style="font-size:18px;color:var(--muted)"> / ${SETTINGS.maxScore}</span>`, sub: "across every review" },
     best && { label: "Highest rated", value: esc(best.title), sub: `${fmt(best.avg)} / ${SETTINGS.maxScore}` },
     worst && rated.length > 1 && { label: "Lowest rated", value: esc(worst.title), sub: `${fmt(worst.avg)} / ${SETTINGS.maxScore}` },
     bestPicker && { label: "Best taste", value: esc(bestPicker.who), sub: `picks average ${fmt(bestPicker.avg)} over ${bestPicker.n}` },
@@ -505,29 +537,13 @@ function renderStats(movies) {
   `).join("");
 }
 
-let chart;
-function renderChart(movies) {
+/* ---------- Top 10 Hall of Fame ---------- */
+function renderTop(movies) {
   const top = movies.filter((m) => m.avg != null).sort((a, b) => b.avg - a.avg).slice(0, 10);
-  if (chart) chart.destroy();
-  chart = new Chart($("topChart"), {
-    type: "bar",
-    data: {
-      labels: top.map((m) => m.title),
-      datasets: [{
-        data: top.map((m) => Math.round(m.avg * 10) / 10),
-        backgroundColor: top.map((_, i) => i === 0 ? "#ff4fa8" : i < 3 ? "rgba(255,164,58,.75)" : "rgba(255,79,168,.45)"),
-        borderRadius: 6
-      }]
-    },
-    options: {
-      indexAxis: "y", maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw} / ${SETTINGS.maxScore}` } } },
-      scales: {
-        x: { min: 0, max: SETTINGS.maxScore, ticks: { color: "#b9a9e6" }, grid: { color: "#3e2a7c" } },
-        y: { ticks: { color: "#fbf7ff", font: { size: 13 } }, grid: { display: false } }
-      }
-    }
-  });
+  $("topGrid").innerHTML = top.length
+    ? top.map((m, i) => cardHtml(m, i + 1)).join("")
+    : `<div class="empty">No scores yet.</div>`;
+  fillPosters();
 }
 
 /* ---------- Movie cards ---------- */
@@ -545,17 +561,21 @@ function renderGrid() {
 
   if (!list.length) { $("grid").innerHTML = `<div class="empty">No movies match that search.</div>`; return; }
 
-  $("grid").innerHTML = list.map((m) => {
+  $("grid").innerHTML = list.map((m) => cardHtml(m)).join("");
+  fillPosters();
+}
+
+function cardHtml(m, rank) {
     const wantsAuto = SETTINGS.autoPosters && !m.poster;
     const poster = /^https?:\/\//.test(m.poster)
       ? `<img class="poster" src="${esc(m.poster)}" alt="${esc(m.title)} poster" loading="lazy">`
       : `<div class="poster blank"${wantsAuto ? ` data-auto-poster="${esc(m.title)}"` : ""}>${esc(m.title.charAt(0).toUpperCase())}</div>`;
     const meta = [m.year, m.genre, m.episode && `Ep. ${m.episode}`, m.picker && `Picked by ${m.picker}`].filter(Boolean).map(esc).join(" · ");
     const badge = m.avg != null
-      ? `<div class="badge" style="background:${scoreColor(m.avg)}">${fmt(m.avg)}</div>` : "";
+      ? `<div class="badge" style="background:${scoreColor(m.avg)}" title="${esc(SETTINGS.scoreName)}"><span>High Ex</span>${fmt(m.avg)}</div>` : "";
     const hosts = m.scores.map((s) => `<span class="chip">${esc(s.host)}: <b>${fmt(s.score)}</b></span>`).join("");
     return `
-      <article class="card">
+      <article class="card${rank ? " ranked" : ""}">${rank ? `<div class="rank${rank === 1 ? " first" : ""}">#${rank}</div>` : ""}
         ${poster}
         <div class="card-body">
           <div class="card-top"><div><h3>${esc(m.title)}</h3><div class="meta">${meta}</div></div>${badge}</div>
@@ -563,8 +583,6 @@ function renderGrid() {
           ${m.hotTake ? `<p class="hot-take">“${esc(m.hotTake)}”</p>` : ""}
         </div>
       </article>`;
-  }).join("");
-  fillPosters();
 }
 
 /* ---------- Automatic posters from Wikipedia ---------- */
@@ -681,6 +699,8 @@ function renderSuggestions(rows, movies) {
 async function start() {
   document.title = SETTINGS.podcastName;
   $("title").textContent = SETTINGS.podcastName;
+  $("scoreExplainer").innerHTML = esc(SETTINGS.scoreExplainer).replace(esc(SETTINGS.scoreName), `<strong>${esc(SETTINGS.scoreName)}</strong>`);
+  document.querySelectorAll(".score-name").forEach((el) => { el.textContent = SETTINGS.scoreName; });
   $("tagline").innerHTML = SETTINGS.tagline.split(/\s+/).filter(Boolean).map((w) => `<span>${esc(w)}</span>`).join("");
   $("footer").textContent = `${SETTINGS.podcastName} · Scores update automatically from our spreadsheet`;
 
@@ -714,8 +734,7 @@ async function start() {
   fillGenres(ALL_MOVIES);
   renderGrid();
   renderSuggestions(suggestionRows, ALL_MOVIES);
-  try { renderChart(ALL_MOVIES); }
-  catch (e) { $("topChart").parentElement.innerHTML = `<div class="empty">The chart couldn't load. Try refreshing the page.</div>`; }
+  renderTop(ALL_MOVIES);
 }
 
 
