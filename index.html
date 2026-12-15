@@ -28,8 +28,25 @@ const SETTINGS = {
   autoPosters: true,
 
   // Poster fixes: movie title (as in your sheet) -> the exact Wikipedia page to take the poster from
+  // (Capitals, spaces, "The", "&"/"and" and punctuation don't matter in the movie name.)
   posterFixes: {
-    "Jack Frost": "Jack Frost (TV special)"
+    "Jack Frost": "Jack Frost (TV special)",
+    "Jingle All the Way": "Jingle All the Way",
+    "Just Friends": "Just Friends",
+    "Superbad": "Superbad",
+    "Ocean's 11": "Ocean's Eleven",
+    "Ocean's Eleven": "Ocean's Eleven",
+    "Catch Me If You Can": "Catch Me If You Can",
+    "Willy Wonka & the Chocolate Factory": "Willy Wonka & the Chocolate Factory",
+    "Batman": "Batman (1989 film)",
+    "Role Models": "Role Models",
+    "Muppets a Christmas Carol": "The Muppet Christmas Carol",
+    "Muppets Christmas Carol": "The Muppet Christmas Carol",
+    "The Muppet Christmas Carol": "The Muppet Christmas Carol",
+    "Muppets: A Christmas Carol": "The Muppet Christmas Carol",
+    "Steel Magnolias": "Steel Magnolias",
+    "The Rocketeer": "The Rocketeer (film)",
+    "The Super Mario Bros. Movie": "The Super Mario Bros. Movie"
   },
 
   // The highest possible score on your show (10, 5, 100...)
@@ -370,7 +387,7 @@ function scoreColor(score) {
   if (pct >= 0.4) return "var(--orange)";
   return "var(--low)";
 }
-function cleanTitle(t) { return String(t || "").trim().toLowerCase().replace(/^the\s+/, "").replace(/[^a-z0-9]/g, ""); }
+function cleanTitle(t) { return String(t || "").trim().toLowerCase().replace(/&/g, " and ").replace(/^the\s+/, "").replace(/[^a-z0-9]/g, ""); }
 
 // ---------- Loading data from Google Sheets ----------
 // Normal sheet links (docs.google.com/spreadsheets/d/<id>/edit) load through Google's
