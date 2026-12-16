@@ -20,6 +20,14 @@ const SETTINGS = {
   suggestionsLink: "https://docs.google.com/spreadsheets/d/10M4cR0MT9LL7467bz7CyIvNEF-oaKhMQWUHuwH6maDo/edit?gid=95274068",
   formLink:        "https://docs.google.com/forms/d/e/1FAIpQLSeeM12G3b83O5MIb9PS3fXPm_nyIaVsUEns8EavRNoddAFKPQ/viewform",
 
+  // Voting on suggestions: the website sends a vote through your Google Form.
+  // movieEntry / reasonEntry are the hidden question IDs from the form's pre-filled link.
+  voting: {
+    movieEntry: "entry.137293234",    //  (What movie should we watch?)
+    reasonEntry: "entry.1029650301",   //  (Why should we review it?)
+    voteText: "👍 Vote from the website"
+  },
+
   // Buttons under the logo (label, link, icon: "listen" or "camera")
   socialLinks: [
     { label: "Listen to the Podcast", url: "https://linktr.ee/highexpectationspodcast", icon: "listen", main: true },
@@ -329,6 +337,15 @@ const SETTINGS = {
   .social-btn svg { width: 20px; height: 20px; flex: none; }
   .social-btn:hover { transform: translateY(-2px); box-shadow: 0 0 24px rgba(95, 227, 236, .5); }
   .social-btn.main { background: linear-gradient(90deg, var(--pink), var(--orange)); color: #1b0838; }
+  .vote-btn {
+    margin-left: auto; border: 2px solid #fff; background: var(--label); color: #fff; cursor: pointer;
+    border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 14px; font-weight: 700;
+    transition: transform .15s ease, filter .15s ease;
+  }
+  .vote-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.15); }
+  .vote-btn.done { background: var(--cyan); color: #06282b; border-color: var(--cyan); cursor: default; }
+  .votes.bump { animation: bump .5s ease; }
+  @keyframes bump { 40% { transform: scale(1.3); } }
 </style>
 </head>
 <body>
@@ -797,12 +814,30 @@ function fillGenres(movies) {
 }
 
 /* ---------- Suggestions ---------- */
+function votingOn() {
+  const v = SETTINGS.voting || {};
+  return /^entry\.\d+$/.test(v.movieEntry || "") && /^entry\.\d+$/.test(v.reasonEntry || "") && /\/viewform/.test(SETTINGS.formLink || "");
+}
+function hasVoted(title) { try { return localStorage.getItem("hepVote:" + cleanTitle(title)) === "1"; } catch (e) { return false; } }
+function rememberVote(title) { try { localStorage.setItem("hepVote:" + cleanTitle(title), "1"); } catch (e) {} }
+
+// Sends one vote as a form response (the same as someone suggesting the movie again)
+async function sendVote(title) {
+  const v = SETTINGS.voting;
+  const url = SETTINGS.formLink.split("?")[0].replace(/\/viewform$/, "/formResponse");
+  const body = new URLSearchParams();
+  body.set(v.movieEntry, title);
+  body.set(v.reasonEntry, v.voteText);
+  await fetch(url, { method: "POST", mode: "no-cors", body });
+}
+
 function renderSuggestions(rows, movies) {
   const sc = SETTINGS.suggestionColumns;
   const sh = rows.length ? Object.keys(rows[0]) : [];
   const c = {};
   Object.keys(sc).forEach((k) => { c[k] = findHeader(sh, sc[k]); });
   const reviewed = new Set(movies.map((m) => cleanTitle(m.title)));
+  const voteText = ((SETTINGS.voting || {}).voteText || "").trim();
   const groups = new Map();
 
   rows.forEach((r, i) => {
@@ -815,7 +850,7 @@ function renderSuggestions(rows, movies) {
     g.year ||= String(r[c.year] || "").trim();
     g.latest = Math.max(g.latest, Date.parse(r[c.time]) || i);
     const reason = String(r[c.reason] || "").trim();
-    if (reason) g.reasons.push({ text: reason, name: String(r[c.name] || "").trim() });
+    if (reason && reason !== voteText) g.reasons.push({ text: reason, name: String(r[c.name] || "").trim() });
   });
 
   const list = [...groups.values()].sort((a, b) => b.count - a.count || b.latest - a.latest);
@@ -823,16 +858,47 @@ function renderSuggestions(rows, movies) {
     $("suggestions").innerHTML = `<div class="empty panel">No suggestions yet. Be the first!</div>`;
     return;
   }
-  $("suggestions").innerHTML = list.map((s) => `
+  const canVote = votingOn();
+  $("suggestions").innerHTML = list.map((s) => {
+    const voted = hasVoted(s.title);
+    const voteBtn = canVote
+      ? `<button class="vote-btn${voted ? " done" : ""}" data-title="${esc(s.title)}" ${voted ? "disabled" : ""}>${voted ? "✓ You voted" : "👍 I want this too"}</button>`
+      : "";
+    return `
     <div class="suggestion">
       <div class="suggestion-top">
         <h3>${esc(s.title)}${s.year ? ` <span class="meta">(${esc(s.year)})</span>` : ""}</h3>
-        <span class="votes">${s.count} ${s.count === 1 ? "vote" : "votes"}</span>
+        <span class="votes" data-count="${s.count}">${s.count} ${s.count === 1 ? "vote" : "votes"}</span>
         ${reviewed.has(cleanTitle(s.title)) ? `<span class="reviewed">Already reviewed</span>` : ""}
+        ${voteBtn}
       </div>
       ${s.reasons.slice(0, 3).map((r) => `<p class="reason">“${esc(r.text)}” <span>${r.name ? "– " + esc(r.name) : ""}</span></p>`).join("")}
-    </div>`).join("");
+    </div>`;
+  }).join("");
 }
+
+// One click handler for every vote button
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest(".vote-btn");
+  if (!btn || btn.disabled) return;
+  const title = btn.getAttribute("data-title");
+  btn.disabled = true;
+  btn.textContent = "Voting…";
+  try {
+    await sendVote(title);
+    rememberVote(title);
+    const badge = btn.parentElement.querySelector(".votes");
+    const n = Number(badge.getAttribute("data-count")) + 1;
+    badge.setAttribute("data-count", n);
+    badge.textContent = `${n} votes`;
+    badge.classList.add("bump");
+    btn.classList.add("done");
+    btn.textContent = "✓ You voted";
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = "Couldn't vote, try again";
+  }
+});
 
 /* ---------- Start everything ---------- */
 async function start() {
