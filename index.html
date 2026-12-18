@@ -24,7 +24,8 @@ const SETTINGS = {
   // movieEntry / reasonEntry are the hidden question IDs from the form's pre-filled link.
   voting: {
     movieEntry: "entry.137293234",    //  (What movie should we watch?)
-    reasonEntry: "entry.1029650301",   //  (Why should we review it?)
+    reasonEntry: "entry.1029650301",   // Why should we review it?
+    nameEntry: "entry.1370976311",     // Your name
     voteText: "👍 Vote from the website"
   },
 
@@ -102,7 +103,7 @@ const SETTINGS = {
     movie: "What movie should we watch?",
     reason: "Why should we review it?",
     year: "",
-    name: "",
+    name: "Your name",
     time: "Timestamp",   // Google adds this column automatically
     hide: "Hide"
   }
@@ -426,6 +427,8 @@ const SETTINGS = {
   .sf-msg.bad { color: var(--low); font-weight: 600; }
   .sf-fallback { font-size: 12px; color: var(--muted); }
   .t-short { display: none; }
+  .suggest-form .opt { color: var(--muted); font-weight: 400; }
+  .shout { margin: 0; font-size: 13px; color: var(--yellow); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -518,6 +521,8 @@ const SETTINGS = {
       <input id="sfMovie" name="movie" required maxlength="120" placeholder="e.g. Half Baked">
       <label for="sfReason">Why should we review it?</label>
       <textarea id="sfReason" name="reason" rows="3" maxlength="600" placeholder="Sell us on it…"></textarea>
+      <label for="sfName">Your name <span class="opt">(optional, for a shout-out on the show!)</span></label>
+      <input id="sfName" name="name" maxlength="60" placeholder="e.g. Mike from Denver">
       <div class="sf-row">
         <button class="btn primary" type="submit" id="sfSubmit">Send suggestion</button>
         <span class="sf-msg" id="sfMsg" role="status"></span>
@@ -933,12 +938,13 @@ function hasVoted(title) { try { return localStorage.getItem("hepVote:" + cleanT
 function rememberVote(title) { try { localStorage.setItem("hepVote:" + cleanTitle(title), "1"); } catch (e) {} }
 
 // Sends one vote as a form response (the same as someone suggesting the movie again)
-async function sendResponse(title, reason) {
+async function sendResponse(title, reason, name) {
   const v = SETTINGS.voting;
   const url = SETTINGS.formLink.split("?")[0].replace(/\/viewform$/, "/formResponse");
   const body = new URLSearchParams();
   body.set(v.movieEntry, title);
   body.set(v.reasonEntry, reason);
+  if (name && v.nameEntry) body.set(v.nameEntry, name);
   await fetch(url, { method: "POST", mode: "no-cors", body });
 }
 async function sendVote(title) { await sendResponse(title, SETTINGS.voting.voteText); }
@@ -947,21 +953,21 @@ async function sendVote(title) { await sendResponse(title, SETTINGS.voting.voteT
 let LAST_SUGG_ROWS = [];
 $("suggestForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const movie = $("sfMovie").value.trim(), reason = $("sfReason").value.trim();
+  const movie = $("sfMovie").value.trim(), reason = $("sfReason").value.trim(), name = $("sfName").value.trim();
   const msg = $("sfMsg"), btn = $("sfSubmit");
   if (!movie) { $("sfMovie").focus(); return; }
   if (!votingOn()) { msg.textContent = "The form isn't connected yet. Use the Google Form link below."; return; }
   btn.disabled = true; msg.className = "sf-msg"; msg.textContent = "Sending…";
   try {
-    await sendResponse(movie, reason);
+    await sendResponse(movie, reason, name);
     rememberVote(movie);
     // show it right away (it is saved in the sheet and will load from there next visit)
     const c = SETTINGS.suggestionColumns, row = {};
-    row[c.movie] = movie; row[c.reason] = reason; row[c.time] = new Date().toISOString();
+    row[c.movie] = movie; row[c.reason] = reason; row[c.name] = name; row[c.time] = new Date().toISOString();
     LAST_SUGG_ROWS = LAST_SUGG_ROWS.concat([row]);
     renderSuggestions(LAST_SUGG_ROWS, ALL_MOVIES);
     $("suggestForm").reset();
-    msg.className = "sf-msg ok"; msg.textContent = `Thanks! "${movie}" was sent to the hosts.`;
+    msg.className = "sf-msg ok"; msg.textContent = name ? `Thanks, ${name}! "${movie}" was sent to the hosts.` : `Thanks! "${movie}" was sent to the hosts.`;
   } catch (err) {
     msg.className = "sf-msg bad"; msg.textContent = "Couldn't send it. Check your connection and try again.";
   } finally { btn.disabled = false; }
@@ -980,13 +986,15 @@ function renderSuggestions(rows, movies) {
     const title = String(r[c.movie] || "").trim();
     if (!title || String(r[c.hide] || "").trim()) return; // skip blanks and hidden rows
     const key = cleanTitle(title);
-    if (!groups.has(key)) groups.set(key, { title, year: "", reasons: [], count: 0, latest: 0 });
+    if (!groups.has(key)) groups.set(key, { title, year: "", reasons: [], names: [], count: 0, latest: 0 });
     const g = groups.get(key);
     g.count += 1;
     g.year ||= String(r[c.year] || "").trim();
     g.latest = Math.max(g.latest, Date.parse(r[c.time]) || i);
     const reason = String(r[c.reason] || "").trim();
-    if (reason && reason !== voteText) g.reasons.push({ text: reason, name: String(r[c.name] || "").trim() });
+    const who = String(r[c.name] || "").trim();
+    if (who && !g.names.some((n) => n.toLowerCase() === who.toLowerCase())) g.names.push(who);
+    if (reason && reason !== voteText) g.reasons.push({ text: reason, name: who });
   });
 
   const list = [...groups.values()].sort((a, b) => b.count - a.count || b.latest - a.latest);
@@ -1005,7 +1013,9 @@ function renderSuggestions(rows, movies) {
     : `<div class="poster blank">${esc(s.title.charAt(0).toUpperCase())}</div>`;
   const votesTag = (s) => `<span class="votes" data-count="${s.count}">${s.count} ${s.count === 1 ? "vote" : "votes"}</span>`;
   const reviewedTag = (s) => reviewed.has(cleanTitle(s.title)) ? `<span class="reviewed">Already reviewed</span>` : "";
-  const quote = (r) => `<p class="reason">“${esc(r.text)}” <span>${r.name ? "– " + esc(r.name) : ""}</span></p>`;
+  const quote = (r) => `<p class="reason">“${esc(r.text)}”</p>`;
+  const byLine = (s) => s.names.length
+    ? `<p class="shout">🎤 Suggested by ${s.names.slice(0, 3).map(esc).join(", ")}${s.names.length > 3 ? ` + ${s.names.length - 3} more` : ""}</p>` : "";
 
   // Suggestions tab: a grid of cards
   $("suggestions").innerHTML = list.map((s) => `
@@ -1014,13 +1024,14 @@ function renderSuggestions(rows, movies) {
       <div class="card-body">
         <h3>${esc(s.title)}${s.year ? ` <span class="meta">(${esc(s.year)})</span>` : ""}</h3>
         <div class="sugg-tags">${votesTag(s)}${reviewedTag(s)}</div>
+        ${byLine(s)}
         ${s.reasons.slice(0, 2).map(quote).join("")}
         <div class="sugg-foot">${voteBtn(s)}</div>
       </div>
     </article>`).join("");
 
   // Home page: one suggestion at a time
-  startSpotlight(list.slice(0, 20), { posterSlot, votesTag, reviewedTag, quote });
+  startSpotlight(list.slice(0, 20), { posterSlot, votesTag, reviewedTag, quote, byLine });
   fillPosters();
 }
 
@@ -1037,7 +1048,7 @@ function startSpotlight(items, parts) {
     <a class="slide${i === 0 ? " active" : ""}" href="#suggestions" aria-hidden="${i === 0 ? "false" : "true"}">
       <div class="slide-poster">${parts.posterSlot(s)}</div>
       <div class="slide-body">
-        <div class="slide-kicker">Suggested by our listeners</div>
+        <div class="slide-kicker">${s.names.length ? `Suggested by ${esc(s.names[0])}${s.names.length > 1 ? " & friends" : ""}` : "Suggested by our listeners"}</div>
         <h3>${esc(s.title)}${s.year ? ` <span class="meta">(${esc(s.year)})</span>` : ""}</h3>
         <div class="sugg-tags">${parts.votesTag(s)}${parts.reviewedTag(s)}</div>
         ${s.reasons.slice(0, 1).map(parts.quote).join("")}
