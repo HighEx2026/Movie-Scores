@@ -191,7 +191,7 @@ const SETTINGS = {
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
 
   /* Stat tiles */
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
   .stat {
     background: linear-gradient(160deg, var(--panel-2), var(--panel));
     border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
@@ -200,7 +200,8 @@ const SETTINGS = {
   .stat:nth-child(3n+2) { border-top-color: var(--orange); }
   .stat:nth-child(3n) { border-top-color: var(--cyan); }
   .stat .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
-  .stat .value { font-size: 26px; font-weight: 700; margin-top: 4px; line-height: 1.15; overflow-wrap: anywhere; }
+  .stat .value { font-size: 26px; font-weight: 700; margin-top: 4px; line-height: 1.15; overflow-wrap: normal; }
+  .stat .value.squeeze { overflow-wrap: anywhere; }
   .stat .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
 
   .chart-box { position: relative; height: 380px; }
@@ -739,6 +740,7 @@ function renderStats(movies) {
     fight && !CATEGORY_MODE && { label: "Biggest fight", value: esc(fight.m.title), sub: `${fmt(fight.gap)} points apart` }
   ].filter(Boolean);
 
+  setTimeout(fitStats, 0);
   $("stats").innerHTML = tiles.map((t) => `
     <div class="stat"><div class="label">${t.label}</div><div class="value">${t.value}</div><div class="sub">${t.sub}</div></div>
   `).join("");
@@ -1160,6 +1162,21 @@ async function start() {
   sync();
 })();
 
+
+/* ---------- Shrink long words (like "Rewatchability") to fit their stat tile ---------- */
+function fitStats() {
+  document.querySelectorAll(".stat .value").forEach((el) => {
+    if (!el.offsetParent) return; // tab not visible yet
+    el.style.fontSize = ""; el.classList.remove("squeeze");
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 1 && size > 15) { size -= 1; el.style.fontSize = size + "px"; }
+    if (el.scrollWidth > el.clientWidth + 1) el.classList.add("squeeze");
+  });
+}
+let fitTimer;
+window.addEventListener("resize", () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitStats, 120); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitStats);
+
 /* ---------- Tabs ---------- */
 function showTab() {
   const map = { "": "home", home: "home", suggest: "suggestions", how: "how", dashboard: "how", top10: "top10", top: "top10", reviews: "reviews", movies: "reviews", suggestions: "suggestions" };
@@ -1171,6 +1188,7 @@ function showTab() {
     t.setAttribute("aria-selected", on ? "true" : "false");
   });
   window.scrollTo(0, 0);
+  fitStats();
 }
 window.addEventListener("hashchange", showTab);
 showTab();
