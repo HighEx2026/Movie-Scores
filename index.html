@@ -374,6 +374,58 @@ const SETTINGS = {
   .sugg-thumb { flex: none; width: 64px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
   .sugg-thumb .poster { max-height: none; height: 96px; }
   .sugg-thumb .poster.blank { font-size: 30px; }
+  /* Home: suggestion spotlight */
+  .spotlight { position: relative; height: 210px; }
+  .slide {
+    position: absolute; inset: 0; display: flex; gap: 20px; align-items: center; padding: 16px;
+    background: linear-gradient(120deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-left: 4px solid var(--pink);
+    border-radius: var(--radius); color: var(--text); text-decoration: none;
+    opacity: 0; transform: translateX(16px); transition: opacity .6s ease, transform .6s ease; pointer-events: none;
+  }
+  .slide.active { opacity: 1; transform: none; pointer-events: auto; }
+  .slide:hover { border-color: var(--pink); }
+  .slide-poster { flex: none; width: 118px; border-radius: 10px; overflow: hidden; border: 2px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  .slide-poster .poster { max-height: none; height: 176px; }
+  .slide-poster .poster.blank { font-size: 48px; }
+  .slide-body { min-width: 0; }
+  .slide-kicker { color: var(--cyan); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+  .slide h3 { margin: 4px 0 8px; font-family: "Righteous", sans-serif; font-weight: 400; font-size: 26px; line-height: 1.15; }
+  .slide .reason { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; }
+  .sugg-tags { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spot-dots { display: flex; justify-content: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0; background: var(--line); cursor: pointer; }
+  .dot.on { background: linear-gradient(90deg, var(--pink), var(--orange)); width: 24px; border-radius: 999px; }
+  /* Suggestions tab cards */
+  .sugg-card .card-body h3 { font-size: 18px; }
+  .sugg-card .reason { margin: 0; }
+  .sugg-foot { margin-top: auto; padding-top: 6px; }
+  .sugg-foot .vote-btn { margin-left: 0; width: 100%; }
+  @media (max-width: 560px) {
+    .spotlight { height: 190px; }
+    .slide { gap: 14px; padding: 12px; }
+    .slide-poster { width: 92px; }
+    .slide-poster .poster { height: 138px; }
+    .slide h3 { font-size: 20px; }
+    .slide .reason { -webkit-line-clamp: 2; font-size: 14px; }
+    .tab .t-full { display: none; }
+    .tab .t-short { display: inline; }
+    .tabs { overflow-x: auto; max-width: 100%; scrollbar-width: none; justify-content: flex-start; }
+    .tab:first-child { margin-left: auto; }
+    .tab:last-child { margin-right: auto; }
+    .tabs::-webkit-scrollbar { display: none; }
+  }
+  .suggest-form { background: linear-gradient(140deg, rgba(255,79,168,.14), rgba(255,164,58,.08)); border: 1px solid rgba(255,79,168,.45); border-radius: var(--radius); padding: 18px 20px; margin: 0 0 22px; display: grid; gap: 8px; max-width: 720px; }
+  .suggest-form h3 { margin: 0 0 4px; font-family: "Righteous", sans-serif; font-weight: 400; font-size: 22px; }
+  .suggest-form label { font-weight: 600; font-size: 14px; }
+  .suggest-form .req { color: var(--pink); }
+  .suggest-form input, .suggest-form textarea { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 15px; resize: vertical; }
+  .suggest-form input:focus, .suggest-form textarea:focus { outline: 2px solid var(--cyan); outline-offset: 1px; }
+  .sf-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+  .sf-msg { font-size: 14px; color: var(--muted); }
+  .sf-msg.ok { color: var(--cyan); font-weight: 600; }
+  .sf-msg.bad { color: var(--low); font-weight: 600; }
+  .sf-fallback { font-size: 12px; color: var(--muted); }
+  .t-short { display: none; }
 </style>
 </head>
 <body>
@@ -381,9 +433,10 @@ const SETTINGS = {
   <div class="tabbar-inner">
     <nav class="tabs" role="tablist">
       <a class="tab" href="#home" data-tab="home" role="tab">Home</a>
-      <a class="tab" href="#how" data-tab="how" role="tab">How We Score</a>
+      <a class="tab" href="#how" data-tab="how" role="tab"><span class="t-full">How We Score</span><span class="t-short">Scoring</span></a>
       <a class="tab" href="#top10" data-tab="top10" role="tab">Top 10</a>
-      <a class="tab" href="#reviews" data-tab="reviews" role="tab">All Reviews</a>
+      <a class="tab" href="#reviews" data-tab="reviews" role="tab"><span class="t-full">All Reviews</span><span class="t-short">Reviews</span></a>
+      <a class="tab" href="#suggestions" data-tab="suggestions" role="tab"><span class="t-full">Suggestions</span><span class="t-short">Suggest</span></a>
     </nav>
   </div>
 </div>
@@ -404,12 +457,13 @@ const SETTINGS = {
     </div>
     <div class="social" id="social"></div>
     </header>
-  <section id="suggest">
+  <section id="spotlightSection">
     <div class="suggest-head">
       <h2>Listener Suggestions</h2>
-      <a class="btn primary" id="formBtn" href="#" target="_blank" rel="noopener">+ Suggest a movie</a>
+      <a class="btn primary" href="#suggestions">Suggest a movie</a>
     </div>
-    <div class="suggestions" id="suggestions"></div>
+    <div class="spotlight" id="spotlight"></div>
+    <div class="spot-dots" id="spotDots"></div>
   </section>
   </main>
 
@@ -452,6 +506,26 @@ const SETTINGS = {
       </select>
     </div>
     <div class="grid" id="grid"></div>
+  </section>
+  </main>
+
+  <main class="page" data-page="suggestions" hidden>
+  <section id="suggest">
+    <h2>Listener Suggestions</h2>
+    <form class="suggest-form" id="suggestForm" autocomplete="off">
+      <h3>Suggest a movie for the pod</h3>
+      <label for="sfMovie">What movie should we watch? <span class="req">*</span></label>
+      <input id="sfMovie" name="movie" required maxlength="120" placeholder="e.g. Half Baked">
+      <label for="sfReason">Why should we review it?</label>
+      <textarea id="sfReason" name="reason" rows="3" maxlength="600" placeholder="Sell us on it…"></textarea>
+      <div class="sf-row">
+        <button class="btn primary" type="submit" id="sfSubmit">Send suggestion</button>
+        <span class="sf-msg" id="sfMsg" role="status"></span>
+      </div>
+      <a class="sf-fallback" id="formBtn" href="#" target="_blank" rel="noopener">Having trouble? Use the Google Form instead</a>
+    </form>
+    <p class="section-note">Want to see one of these on the show? Hit <b>👍 I want this too</b> to vote for it. Most-wanted movies are first.</p>
+    <div class="grid" id="suggestions"></div>
   </section>
   </main>
 
@@ -859,14 +933,39 @@ function hasVoted(title) { try { return localStorage.getItem("hepVote:" + cleanT
 function rememberVote(title) { try { localStorage.setItem("hepVote:" + cleanTitle(title), "1"); } catch (e) {} }
 
 // Sends one vote as a form response (the same as someone suggesting the movie again)
-async function sendVote(title) {
+async function sendResponse(title, reason) {
   const v = SETTINGS.voting;
   const url = SETTINGS.formLink.split("?")[0].replace(/\/viewform$/, "/formResponse");
   const body = new URLSearchParams();
   body.set(v.movieEntry, title);
-  body.set(v.reasonEntry, v.voteText);
+  body.set(v.reasonEntry, reason);
   await fetch(url, { method: "POST", mode: "no-cors", body });
 }
+async function sendVote(title) { await sendResponse(title, SETTINGS.voting.voteText); }
+
+/* ---------- Suggestion form on the page ---------- */
+let LAST_SUGG_ROWS = [];
+$("suggestForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const movie = $("sfMovie").value.trim(), reason = $("sfReason").value.trim();
+  const msg = $("sfMsg"), btn = $("sfSubmit");
+  if (!movie) { $("sfMovie").focus(); return; }
+  if (!votingOn()) { msg.textContent = "The form isn't connected yet. Use the Google Form link below."; return; }
+  btn.disabled = true; msg.className = "sf-msg"; msg.textContent = "Sending…";
+  try {
+    await sendResponse(movie, reason);
+    rememberVote(movie);
+    // show it right away (it is saved in the sheet and will load from there next visit)
+    const c = SETTINGS.suggestionColumns, row = {};
+    row[c.movie] = movie; row[c.reason] = reason; row[c.time] = new Date().toISOString();
+    LAST_SUGG_ROWS = LAST_SUGG_ROWS.concat([row]);
+    renderSuggestions(LAST_SUGG_ROWS, ALL_MOVIES);
+    $("suggestForm").reset();
+    msg.className = "sf-msg ok"; msg.textContent = `Thanks! "${movie}" was sent to the hosts.`;
+  } catch (err) {
+    msg.className = "sf-msg bad"; msg.textContent = "Couldn't send it. Check your connection and try again.";
+  } finally { btn.disabled = false; }
+});
 
 function renderSuggestions(rows, movies) {
   const sc = SETTINGS.suggestionColumns;
@@ -896,29 +995,66 @@ function renderSuggestions(rows, movies) {
     return;
   }
   const canVote = votingOn();
-  $("suggestions").innerHTML = list.map((s) => {
+  const voteBtn = (s) => {
+    if (!canVote) return "";
     const voted = hasVoted(s.title);
-    const voteBtn = canVote
-      ? `<button class="vote-btn${voted ? " done" : ""}" data-title="${esc(s.title)}" ${voted ? "disabled" : ""}>${voted ? "✓ You voted" : "👍 I want this too"}</button>`
-      : "";
-    const thumb = SETTINGS.autoPosters
-      ? `<div class="sugg-thumb"><div class="poster blank" data-auto-poster="${esc(s.title)}">${esc(s.title.charAt(0).toUpperCase())}</div></div>`
-      : "";
-    return `
-    <div class="suggestion">
-      ${thumb}
-      <div class="sugg-body">
-      <div class="suggestion-top">
+    return `<button class="vote-btn${voted ? " done" : ""}" data-title="${esc(s.title)}" ${voted ? "disabled" : ""}>${voted ? "✓ You voted" : "👍 I want this too"}</button>`;
+  };
+  const posterSlot = (s) => SETTINGS.autoPosters
+    ? `<div class="poster blank" data-auto-poster="${esc(s.title)}">${esc(s.title.charAt(0).toUpperCase())}</div>`
+    : `<div class="poster blank">${esc(s.title.charAt(0).toUpperCase())}</div>`;
+  const votesTag = (s) => `<span class="votes" data-count="${s.count}">${s.count} ${s.count === 1 ? "vote" : "votes"}</span>`;
+  const reviewedTag = (s) => reviewed.has(cleanTitle(s.title)) ? `<span class="reviewed">Already reviewed</span>` : "";
+  const quote = (r) => `<p class="reason">“${esc(r.text)}” <span>${r.name ? "– " + esc(r.name) : ""}</span></p>`;
+
+  // Suggestions tab: a grid of cards
+  $("suggestions").innerHTML = list.map((s) => `
+    <article class="card sugg-card" data-sugg>
+      ${posterSlot(s)}
+      <div class="card-body">
         <h3>${esc(s.title)}${s.year ? ` <span class="meta">(${esc(s.year)})</span>` : ""}</h3>
-        <span class="votes" data-count="${s.count}">${s.count} ${s.count === 1 ? "vote" : "votes"}</span>
-        ${reviewed.has(cleanTitle(s.title)) ? `<span class="reviewed">Already reviewed</span>` : ""}
-        ${voteBtn}
+        <div class="sugg-tags">${votesTag(s)}${reviewedTag(s)}</div>
+        ${s.reasons.slice(0, 2).map(quote).join("")}
+        <div class="sugg-foot">${voteBtn(s)}</div>
       </div>
-      ${s.reasons.slice(0, 3).map((r) => `<p class="reason">“${esc(r.text)}” <span>${r.name ? "– " + esc(r.name) : ""}</span></p>`).join("")}
-      </div>
-    </div>`;
-  }).join("");
+    </article>`).join("");
+
+  // Home page: one suggestion at a time
+  startSpotlight(list.slice(0, 20), { posterSlot, votesTag, reviewedTag, quote });
   fillPosters();
+}
+
+let spotTimer = null;
+function startSpotlight(items, parts) {
+  clearInterval(spotTimer);
+  const box = $("spotlight"), dots = $("spotDots");
+  if (!items.length) {
+    box.innerHTML = `<div class="empty panel">No suggestions yet. <a href="#suggestions">Be the first!</a></div>`;
+    dots.innerHTML = "";
+    return;
+  }
+  box.innerHTML = items.map((s, i) => `
+    <a class="slide${i === 0 ? " active" : ""}" href="#suggestions" aria-hidden="${i === 0 ? "false" : "true"}">
+      <div class="slide-poster">${parts.posterSlot(s)}</div>
+      <div class="slide-body">
+        <div class="slide-kicker">Suggested by our listeners</div>
+        <h3>${esc(s.title)}${s.year ? ` <span class="meta">(${esc(s.year)})</span>` : ""}</h3>
+        <div class="sugg-tags">${parts.votesTag(s)}${parts.reviewedTag(s)}</div>
+        ${s.reasons.slice(0, 1).map(parts.quote).join("")}
+      </div>
+    </a>`).join("");
+  dots.innerHTML = items.length > 1 ? items.map((_, i) => `<button class="dot${i === 0 ? " on" : ""}" data-i="${i}" aria-label="Show suggestion ${i + 1}"></button>`).join("") : "";
+  let cur = 0, paused = false;
+  const slides = [...box.querySelectorAll(".slide")], dotEls = [...dots.querySelectorAll(".dot")];
+  const go = (n) => {
+    slides[cur].classList.remove("active"); slides[cur].setAttribute("aria-hidden", "true"); if (dotEls[cur]) dotEls[cur].classList.remove("on");
+    cur = (n + slides.length) % slides.length;
+    slides[cur].classList.add("active"); slides[cur].setAttribute("aria-hidden", "false"); if (dotEls[cur]) dotEls[cur].classList.add("on");
+  };
+  dotEls.forEach((d) => d.addEventListener("click", () => go(Number(d.dataset.i))));
+  box.onmouseenter = () => { paused = true; };
+  box.onmouseleave = () => { paused = false; };
+  if (slides.length > 1) spotTimer = setInterval(() => { if (!paused && !document.hidden) go(cur + 1); }, 4000);
 }
 
 // One click handler for every vote button
@@ -931,7 +1067,7 @@ document.addEventListener("click", async (e) => {
   try {
     await sendVote(title);
     rememberVote(title);
-    const badge = btn.parentElement.querySelector(".votes");
+    const badge = btn.closest("[data-sugg]").querySelector(".votes");
     const n = Number(badge.getAttribute("data-count")) + 1;
     badge.setAttribute("data-count", n);
     badge.textContent = `${n} votes`;
@@ -984,6 +1120,7 @@ async function start() {
   renderStats(ALL_MOVIES);
   fillGenres(ALL_MOVIES);
   renderGrid();
+  LAST_SUGG_ROWS = suggestionRows;
   renderSuggestions(suggestionRows, ALL_MOVIES);
   renderTop(ALL_MOVIES);
 }
@@ -1014,7 +1151,7 @@ async function start() {
 
 /* ---------- Tabs ---------- */
 function showTab() {
-  const map = { "": "home", home: "home", suggest: "home", how: "how", dashboard: "how", top10: "top10", top: "top10", reviews: "reviews", movies: "reviews" };
+  const map = { "": "home", home: "home", suggest: "suggestions", how: "how", dashboard: "how", top10: "top10", top: "top10", reviews: "reviews", movies: "reviews", suggestions: "suggestions" };
   const name = map[location.hash.replace("#", "")] || "home";
   document.querySelectorAll(".page").forEach((p) => { p.hidden = p.getAttribute("data-page") !== name; });
   document.querySelectorAll(".tab").forEach((t) => {
@@ -1022,8 +1159,7 @@ function showTab() {
     t.classList.toggle("active", on);
     t.setAttribute("aria-selected", on ? "true" : "false");
   });
-  if (location.hash.replace("#", "") === "suggest") $("suggest").scrollIntoView();
-  else window.scrollTo(0, 0);
+  window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", showTab);
 showTab();
